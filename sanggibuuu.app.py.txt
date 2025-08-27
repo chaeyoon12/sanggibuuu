@@ -1,0 +1,89 @@
+import streamlit as st
+import requests
+from collections import Counter
+import re
+
+# 페이지 설정
+st.set_page_config(
+    page_title="학과 키워드 검색 + 추천",
+    page_icon="🐝",
+    layout="centered"
+)
+
+st.markdown(
+    """
+    <style>
+    .main {
+        background-color: #e6f2ff;
+        color: #000;
+    }
+    .stButton>button {
+        background-color: #66b3ff;
+        color: white;
+        border-radius: 10px;
+        height: 40px;
+        width: 150px;
+        font-size: 16px;
+    }
+    .stButton>button:hover {
+        background-color: #3399ff;
+        color: white;
+    }
+    .keyword-button {
+        background-color: #99ccff;
+        color: black;
+        border-radius: 10px;
+        padding: 5px 10px;
+        margin: 5px;
+        display: inline-block;
+        text-decoration: none;
+        font-weight: bold;
+    }
+    .keyword-button:hover {
+        background-color: #66b3ff;
+        color: white;
+    }
+    </style>
+    """, unsafe_allow_html=True
+)
+
+st.title("🐝 학과 키워드 검색 + 자동 추천")
+
+# 기존 학과 키워드
+keywords = {
+    "인공지능학과": ["머신러닝", "딥러닝", "자연어처리", "로봇공학"],
+    "에너지공학과": ["재생에너지", "탄소중립", "에너지저장", "태양광"],
+    "생명과학과": ["유전자편집", "세포공학", "바이오인포매틱스", "신약개발"]
+}
+
+# 학과 입력
+major = st.text_input("학과를 입력하세요 📝")
+
+if st.button("검색하기"):
+    # 기존 키워드 보여주기
+    results = keywords.get(major, ["해당 학과 정보가 아직 없어요 🥺"])
+    st.subheader("📚 기존 키워드")
+    for r in results:
+        st.markdown(f'<a href="https://scholar.google.com/scholar?q={r}" target="_blank" class="keyword-button">{r}</a>', unsafe_allow_html=True)
+
+    # 자동 추천 기능
+    st.subheader("🤖 자동 키워드 추천 (논문 기반)")
+    try:
+        url = f"https://api.semanticscholar.org/graph/v1/paper/search?query={major}&limit=20&fields=title"
+        response = requests.get(url)
+        data = response.json()
+        titles = [paper["title"] for paper in data.get("data", [])]
+
+        # 단어 정제
+        words = []
+        for t in titles:
+            t_words = re.findall(r'\b\w+\b', t.lower())
+            words.extend(t_words)
+
+        # 가장 많이 등장한 단어 상위 10개
+        common = Counter(words).most_common(10)
+        for w, c in common:
+            st.markdown(f'<a href="https://scholar.google.com/scholar?q={w}" target="_blank" class="keyword-button">{w}</a>', unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error("자동 키워드 추천에 실패했어요 😢")
